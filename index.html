@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<script>
+  /* Modelo de Claude que usa el panel «Consultor estratégico».
+     Para cambiarlo, reemplaza el texto entre comillas (por ejemplo "claude-sonnet-5-5"). */
+  const MODELO_CLAUDE = "claude-opus-5-5";
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de iniciativas · VPN, TIR y payback</title>
+<style>
+:root {
+  --rojo: #C8102E;
+  --rojo-tinte: #FDECEE;
+  --tinta: #1F2937;
+  --gris-texto: #6B7280;
+  --gris-borde: #9CA3AF;
+  --gris-claro: #E5E7EB;
+  --superficie: #F3F4F6;
+  --blanco: #FFFFFF;
+  --rojo-hover: #A50D26;
+  --tinta-hover: #111827;
+  /* Semáforo: única excepción al acento único, solo dentro de las luces y siempre con texto */
+  --luz-verde: #15803D;
+  --luz-amarilla: #CA8A04;
+
+  --font-sans: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --focus-ring: 2px solid var(--tinta);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--blanco); color: var(--tinta); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: var(--space-8); }
+:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+/* Tipografía */
+.kicker { font-size: 12px; font-weight: 700; line-height: 1.3; color: var(--rojo); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 var(--space-2); }
+h1 { font-size: 28px; line-height: 1.2; font-weight: 700; margin: 0 0 var(--space-2); }
+h2 { font-size: 20px; line-height: 1.25; font-weight: 700; margin: 0 0 var(--space-4); }
+.lead { font-size: 16px; color: var(--gris-texto); margin: 0; max-width: 760px; }
+.label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; line-height: 1.3; }
+.small { font-size: 14px; line-height: 1.45; }
+.muted { color: var(--gris-texto); }
+.num { font-variant-numeric: tabular-nums; }
+
+section { margin-top: var(--space-12); }
+header { padding-bottom: var(--space-6); border-bottom: 1px solid var(--gris-claro); }
+.header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-6); flex-wrap: wrap; }
+.actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+
+/* Botones */
+.btn { height: 40px; padding: 0 var(--space-4); border: 0; border-radius: 0; font-family: inherit; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
+.btn-primario { background: var(--rojo); color: var(--blanco); display: inline-flex; align-items: center; gap: var(--space-2); }
+.btn-primario:hover, .btn-primario:active { background: var(--rojo-hover); }
+.btn-primario svg, .btn-secundario svg { width: 16px; height: 16px; fill: var(--blanco); }
+.btn-secundario { background: var(--tinta); color: var(--blanco); display: inline-flex; align-items: center; gap: var(--space-2); }
+.btn-secundario:hover, .btn-secundario:active { background: var(--tinta-hover); }
+.btn:disabled { background: var(--superficie); color: var(--gris-texto); border-color: var(--superficie); cursor: not-allowed; }
+.btn:disabled svg { fill: var(--gris-texto); }
+
+/* Panel Consultor estratégico */
+.consultor { display: grid; grid-template-columns: 360px 1fr; gap: var(--space-3); }
+@media (max-width: 900px) { .consultor { grid-template-columns: 1fr; } }
+input[type="password"] { width: 100%; height: 40px; padding: 0 var(--space-3); font-family: inherit; font-size: 16px; color: var(--tinta); background: var(--blanco); border: 1px solid var(--gris-borde); border-radius: 0; }
+input[type="password"]:focus { outline: none; border: 2px solid var(--tinta); padding: 0 11px; }
+.clave-acciones { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin-top: var(--space-4); }
+.estado-clave { font-size: 14px; color: var(--gris-texto); margin: var(--space-2) 0 0; }
+.respuesta { background: var(--superficie); padding: var(--space-5); min-height: 220px; }
+.respuesta .label { color: var(--rojo); margin-bottom: var(--space-3); }
+.respuesta-cuerpo { font-size: 16px; line-height: 1.5; }
+.respuesta-cuerpo p { margin: 0 0 var(--space-3); }
+.respuesta-cuerpo ul { margin: 0 0 var(--space-3); padding-left: 20px; }
+.respuesta-cuerpo li { margin-bottom: var(--space-2); }
+.respuesta-cuerpo h3 { font-size: 16px; font-weight: 700; margin: var(--space-4) 0 var(--space-2); }
+.respuesta-meta { font-size: 12px; color: var(--gris-texto); margin-top: var(--space-4); }
+.error-api { display: none; gap: var(--space-3); align-items: flex-start; background: var(--rojo-tinte); padding: var(--space-4) var(--space-5); margin-bottom: var(--space-3); }
+.error-api.visible { display: flex; }
+.error-api svg { flex: none; width: 20px; height: 20px; fill: var(--rojo); margin-top: 2px; }
+.error-api p { margin: var(--space-1) 0 0; font-size: 14px; }
+
+/* Aviso flotante (sin sombra: borde 1px según DESIGN.md §6) */
+.toast { position: fixed; left: 50%; bottom: var(--space-8); transform: translateX(-50%); display: none; align-items: center; gap: var(--space-3);
+  background: var(--tinta); color: var(--blanco); border: 1px solid var(--gris-borde); padding: var(--space-4) var(--space-5); font-size: 16px; font-weight: 700; z-index: 10; max-width: calc(100% - 32px); }
+.toast.visible { display: flex; }
+.toast svg { width: 20px; height: 20px; fill: var(--blanco); flex: none; }
+.copia-manual { display: none; margin-top: var(--space-4); background: var(--superficie); border-left: 4px solid var(--gris-borde); padding: var(--space-4) var(--space-5); }
+.copia-manual.visible { display: block; }
+.copia-manual textarea { width: 100%; height: 220px; margin-top: var(--space-2); font-family: Consolas, "Courier New", monospace; font-size: 14px; border: 1px solid var(--gris-borde); border-radius: 0; padding: var(--space-3); color: var(--tinta); }
+.btn-contorno { background: var(--blanco); color: var(--tinta); border: 1px solid var(--tinta); }
+.btn-contorno:hover { background: var(--superficie); }
+.btn-texto { background: transparent; color: var(--rojo); height: auto; padding: var(--space-2) 0; }
+.btn-texto:hover { color: var(--rojo-hover); text-decoration: underline; }
+
+/* Grillas y tarjetas */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3); }
+.card { padding: var(--space-5); background: var(--superficie); }
+.card.tinte { background: var(--rojo-tinte); }
+.card.blanca { background: var(--blanco); padding: 0; }
+@media (max-width: 900px) { .grid-2, .grid-4 { grid-template-columns: 1fr 1fr; } .grid-2 { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .grid-4 { grid-template-columns: 1fr; } .wrap { padding: var(--space-4); } }
+
+/* Campos */
+.field { margin-bottom: var(--space-6); }
+.field:last-child { margin-bottom: 0; }
+.field-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--space-2); }
+.field-head .valor { font-size: 16px; font-weight: 700; color: var(--rojo); }
+.help { font-size: 14px; color: var(--gris-texto); margin: var(--space-1) 0 0; }
+input[type="number"], input[type="text"] {
+  width: 100%; height: 40px; padding: 0 var(--space-3); font-family: inherit; font-size: 16px; color: var(--tinta);
+  background: var(--blanco); border: 1px solid var(--gris-borde); border-radius: 0; font-variant-numeric: tabular-nums;
+}
+input[type="number"]:focus, input[type="text"]:focus { outline: none; border: 2px solid var(--tinta); padding: 0 11px; }
+.input-money { position: relative; }
+.input-money span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gris-texto); }
+.input-money input { padding-left: 26px; text-align: right; }
+.input-money input:focus { padding-left: 25px; }
+.row-inline { display: grid; grid-template-columns: 1fr 96px; gap: var(--space-3); align-items: center; }
+
+/* Slider */
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; background: transparent; margin: 0; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(to right, var(--rojo) 0 var(--pct, 50%), var(--gris-texto) var(--pct, 50%) 100%); }
+input[type="range"]::-moz-range-track { height: 4px; background: var(--gris-texto); }
+input[type="range"]::-moz-range-progress { height: 4px; background: var(--rojo); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: var(--blanco); border: 2px solid var(--rojo); }
+input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--blanco); border: 2px solid var(--rojo); }
+input[type="range"]:active::-webkit-slider-thumb { background: var(--rojo); }
+input[type="range"]:active::-moz-range-thumb { background: var(--rojo); }
+input[type="range"]:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.range-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--gris-texto); margin-top: var(--space-1); }
+
+/* Tablas */
+table { width: 100%; border-collapse: collapse; }
+th { background: var(--superficie); text-align: left; padding: 12px 16px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta); }
+td { padding: 8px 16px; height: 48px; font-size: 14px; border-bottom: 1px solid var(--gris-claro); background: var(--blanco); }
+th.r, td.r { text-align: right; font-variant-numeric: tabular-nums; }
+td.clave { font-size: 16px; font-weight: 700; }
+tr.destacada td { background: var(--rojo-tinte); }
+tbody tr:not(.destacada):hover td { background: var(--superficie); }
+td input[type="number"] { height: 36px; }
+tfoot td { font-weight: 700; background: var(--superficie); }
+
+/* KPI */
+.kpi .label { color: var(--rojo); margin-bottom: var(--space-2); }
+.kpi .cifra { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; margin-bottom: var(--space-2); word-break: break-word; }
+.kpi p { margin: 0; font-size: 14px; color: var(--gris-texto); }
+
+/* Semáforo */
+.semaforo { display: grid; grid-template-columns: auto 1fr; gap: var(--space-8); align-items: center; background: var(--tinta); color: var(--blanco); padding: var(--space-6); margin-top: var(--space-3); }
+.luces { display: flex; gap: var(--space-4); }
+.luz { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.foco { width: 48px; height: 48px; border-radius: 50%; background: transparent; border: 2px solid var(--gris-borde); }
+.luz span { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--gris-borde); }
+.luz.activa span { color: var(--blanco); }
+.luz.activa.verde .foco { background: var(--luz-verde); border-color: var(--blanco); }
+.luz.activa.amarillo .foco { background: var(--luz-amarilla); border-color: var(--blanco); }
+.luz.activa.rojo .foco { background: var(--rojo); border-color: var(--blanco); }
+.semaforo .label { color: var(--gris-claro); }
+.veredicto { font-size: 20px; font-weight: 700; margin: var(--space-1) 0 var(--space-2); }
+.semaforo p { margin: 0; color: var(--gris-claro); font-size: 16px; }
+@media (max-width: 700px) { .semaforo { grid-template-columns: 1fr; gap: var(--space-5); } }
+
+/* Pastilla / chip */
+.chip { display: inline-block; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.chip.verde { background: var(--rojo); color: var(--blanco); }
+.chip.amarillo { background: var(--tinta); color: var(--blanco); }
+.chip.rojo { background: var(--superficie); color: var(--tinta); border: 1px solid var(--tinta); }
+
+/* Aviso */
+.aviso { display: none; gap: var(--space-3); align-items: flex-start; background: var(--rojo-tinte); padding: var(--space-4) var(--space-5); margin-top: var(--space-4); }
+.aviso.visible { display: flex; }
+.aviso svg { flex: none; width: 20px; height: 20px; fill: var(--rojo); margin-top: 2px; }
+.aviso strong { display: block; }
+.aviso ul { margin: 0; padding-left: 18px; font-size: 14px; }
+
+/* Verificación */
+.formula { background: var(--superficie); border-left: 4px solid var(--gris-borde); padding: var(--space-4) var(--space-5); margin-bottom: var(--space-3); }
+.formula .label { color: var(--gris-texto); margin-bottom: var(--space-2); }
+.formula code, .formula pre { font-family: Consolas, "Courier New", monospace; font-size: 14px; }
+.formula pre { margin: 0; white-space: pre-wrap; }
+.formula p { margin: var(--space-2) 0 0; font-size: 14px; }
+.pasos { list-style: none; padding: 0; margin: 0; counter-reset: paso; }
+.pasos li { display: grid; grid-template-columns: 28px 1fr; gap: var(--space-3); margin-bottom: var(--space-4); font-size: 16px; counter-increment: paso; }
+.pasos li::before { content: counter(paso); width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--rojo); color: var(--rojo); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.scroll-x { overflow-x: auto; }
+
+footer { margin-top: var(--space-12); padding-top: var(--space-4); border-top: 1px solid var(--gris-claro); font-size: 12px; color: var(--gris-texto); display: flex; align-items: center; gap: var(--space-2); }
+footer i { width: 8px; height: 8px; background: var(--rojo); display: inline-block; }
+
+@media print {
+  .actions, .no-print { display: none !important; }
+  .wrap { padding: 0; }
+  section { break-inside: avoid; }
+  .semaforo, .luz .foco { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="header-top">
+    <div>
+      <p class="kicker" id="kicker">Iniciativa ficticia · Automatizar reportes con IA</p>
+      <h1 id="titulo">Calculando…</h1>
+      <p class="lead" id="subtitulo">Ajusta los datos y la calculadora actualiza VPN, TIR, payback y el semáforo al instante.</p>
+    </div>
+    <div class="actions">
+      <button class="btn btn-secundario" id="btnConsultor" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/></svg>
+        Copiar para mi consultor
+      </button>
+      <button class="btn btn-contorno" id="btnReset" type="button">Restablecer valores</button>
+      <button class="btn btn-contorno" id="btnPrint" type="button">Imprimir</button>
+    </div>
+  </div>
+  <div class="copia-manual no-print" id="copiaManual">
+    <div class="label">Tu navegador no dejó copiar automáticamente</div>
+    <p class="small muted" style="margin:4px 0 0">El texto ya está seleccionado. Cópialo con Ctrl+C (Cmd+C en Mac) y pégalo en Claude.</p>
+    <textarea id="copiaTexto" readonly aria-label="Texto para tu consultor"></textarea>
+  </div>
+</header>
+<div class="toast no-print" id="toast" role="status" aria-live="polite">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4 3.6 3.6 7.6-7.6L19 8l-9 9z"/></svg>
+  <span id="toastTexto">Copiado, pégalo en Claude</span>
+</div>
+
+<!-- 1. Datos -->
+<section aria-labelledby="h-datos">
+  <p class="kicker">Paso 1</p>
+  <h2 id="h-datos">Captura los datos de la iniciativa</h2>
+  <div class="grid-2">
+    <div class="card">
+      <div class="field">
+        <div class="field-head"><label class="label" for="nombre">Nombre de la iniciativa</label></div>
+        <input type="text" id="nombre" maxlength="80">
+      </div>
+      <div class="field">
+        <div class="field-head"><label class="label" for="inversion">Inversión inicial</label></div>
+        <div class="input-money"><span>$</span><input type="number" id="inversion" min="0" step="10000"></div>
+        <p class="help">Lo que se paga hoy (año 0). Se escribe en positivo.</p>
+      </div>
+      <div class="field">
+        <div class="field-head"><label class="label" for="tasaRange">Tasa de descuento</label><span class="valor num" id="tasaValor"></span></div>
+        <div class="row-inline">
+          <input type="range" id="tasaRange" min="0" max="40" step="0.5" aria-describedby="tasaHelp">
+          <input type="number" id="tasaNum" min="0" max="100" step="0.1" aria-label="Tasa de descuento en porcentaje">
+        </div>
+        <div class="range-ends"><span>0%</span><span>40%</span></div>
+        <p class="help" id="tasaHelp">El rendimiento mínimo que la dirección le exige al dinero.</p>
+      </div>
+      <div class="field">
+        <div class="field-head"><label class="label" for="horizonte">Horizonte</label><span class="valor num" id="horizonteValor"></span></div>
+        <input type="range" id="horizonte" min="1" max="15" step="1">
+        <div class="range-ends"><span>1 año</span><span>15 años</span></div>
+        <p class="help">Años que se evalúan. Al ampliarlo, los años nuevos copian el último flujo.</p>
+      </div>
+    </div>
+    <div class="card blanca">
+      <table>
+        <thead><tr><th>Año</th><th class="r">Flujo neto ($)</th></tr></thead>
+        <tbody id="tablaFlujos"></tbody>
+        <tfoot><tr><td>Suma sin descontar</td><td class="r" id="sumaFlujos"></td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+  <div class="aviso" id="aviso" role="alert">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+    <div><strong>Revisa estos datos</strong><ul id="avisoLista"></ul></div>
+  </div>
+</section>
+
+<!-- 2. Resultados -->
+<section aria-labelledby="h-res">
+  <p class="kicker">Paso 2</p>
+  <h2 id="h-res">Lee el resultado</h2>
+  <div class="grid-4">
+    <div class="card tinte kpi"><div class="label">VPN</div><div class="cifra" id="kVpn"></div><p>Valor que crea hoy, después de pagar la inversión y el costo del dinero.</p></div>
+    <div class="card kpi"><div class="label">TIR</div><div class="cifra" id="kTir"></div><p id="kTirTxt">Rendimiento anual del proyecto. Se compara contra la tasa.</p></div>
+    <div class="card tinte kpi"><div class="label">Payback simple</div><div class="cifra" id="kPb"></div><p>Tiempo para recuperar la inversión con flujos sin descontar.</p></div>
+    <div class="card kpi"><div class="label">Payback descontado</div><div class="cifra" id="kPbd"></div><p>Lo mismo, pero con flujos traídos a valor presente.</p></div>
+  </div>
+  <div class="semaforo" aria-live="polite">
+    <div class="luces" role="img" id="lucesImg">
+      <div class="luz verde" id="luzVerde"><div class="foco"></div><span>Verde</span></div>
+      <div class="luz amarillo" id="luzAmarillo"><div class="foco"></div><span>Amarillo</span></div>
+      <div class="luz rojo" id="luzRojo"><div class="foco"></div><span>Rojo</span></div>
+    </div>
+    <div>
+      <div class="label">Semáforo de la iniciativa</div>
+      <div class="veredicto" id="veredicto"></div>
+      <p id="razon"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Sensibilidad -->
+<section aria-labelledby="h-sens">
+  <p class="kicker">Paso 3</p>
+  <h2 id="h-sens">Prueba qué pasa si los flujos fallan o superan lo previsto</h2>
+  <p class="small muted" style="margin:-8px 0 16px">Todos los flujos anuales se multiplican por 0.8 (−20%) o por 1.2 (+20%). La inversión y la tasa no cambian.</p>
+  <div class="scroll-x">
+  <table>
+    <thead><tr><th>Escenario</th><th class="r">Flujos ×</th><th class="r">VPN</th><th class="r">TIR</th><th class="r">Payback simple</th><th class="r">Payback descontado</th><th>Lectura</th></tr></thead>
+    <tbody id="tablaSens"></tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 4. Verificación -->
+<section aria-labelledby="h-ver" id="verificacion">
+  <p class="kicker">Paso 4</p>
+  <h2 id="h-ver">Cómo verifico los cálculos</h2>
+  <p class="small muted" style="margin:-8px 0 16px">Esta tabla muestra cada paso con los datos que capturaste. Puedes repetirla a mano, en calculadora o en Excel.</p>
+  <div class="scroll-x">
+  <table>
+    <thead><tr><th>Año (t)</th><th class="r">Flujo</th><th class="r">Factor 1 ÷ (1+r)<sup>t</sup></th><th class="r">Valor presente</th><th class="r">Acumulado simple</th><th class="r">Acumulado descontado</th></tr></thead>
+    <tbody id="tablaDetalle"></tbody>
+  </table>
+  </div>
+
+  <div class="grid-2" style="margin-top:24px">
+    <div>
+      <div class="formula">
+        <div class="label">VPN</div>
+        <pre>VPN = −Inversión + Σ Flujo<sub>t</sub> ÷ (1 + r)<sup>t</sup></pre>
+        <p>Suma la columna «Valor presente» y réstale la inversión. El último renglón de «Acumulado descontado» es el VPN.</p>
+      </div>
+      <div class="formula">
+        <div class="label">TIR</div>
+        <pre>TIR = la tasa r que hace VPN = 0</pre>
+        <p>La app la busca por bisección (prueba tasas hasta que el VPN queda en cero, con precisión de 0.0001%). Comprobación: escribe la TIR como tasa de descuento y el VPN debe quedar en $0.</p>
+      </div>
+      <div class="formula">
+        <div class="label">Payback</div>
+        <pre>Payback = años completos antes de recuperar
+        + (faltante ÷ flujo del año en que se recupera)</pre>
+        <p>Busca el primer año en que el acumulado pasa a positivo. El simple usa «Acumulado simple»; el descontado usa «Acumulado descontado».</p>
+      </div>
+    </div>
+    <div>
+      <div class="formula">
+        <div class="label">En Excel (español)</div>
+        <pre>B1: inversión en negativo (−600000)
+B2:B6: flujos de los años 1 a 5
+VPN:  =VNA(12%, B2:B6) + B1
+TIR:  =TIR(B1:B6)</pre>
+        <p>Ojo: VNA descuenta desde el año 1, por eso la inversión se suma aparte y no dentro del rango.</p>
+      </div>
+      <div class="formula">
+        <div class="label">Reglas del semáforo, en este orden</div>
+        <pre>1. ROJO      si VPN ≤ 0
+2. AMARILLO  si VPN &gt; 0 pero el VPN con −20% es &lt; 0
+3. VERDE     si VPN &gt; 0 y TIR &gt; tasa
+4. AMARILLO  en cualquier otro caso (revisar)</pre>
+        <p>El amarillo se revisa antes que el verde: si no, casi nunca aparecería, porque un VPN positivo casi siempre trae una TIR mayor que la tasa.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card tinte" style="margin-top:12px">
+    <div class="label" style="color:var(--rojo);margin-bottom:12px">Control con los valores iniciales</div>
+    <ol class="pasos">
+      <li><span>Presiona <strong>Restablecer valores</strong> (inversión $600,000, tasa 12%, 5 años).</span></li>
+      <li><span>Debes ver <strong>VPN $369,854.92</strong>, <strong>TIR 31.90%</strong>, payback simple <strong>2.53 años</strong> y descontado <strong>3.07 años</strong>, semáforo <strong>verde</strong>.</span></li>
+      <li><span>En sensibilidad: −20% da <strong>VPN $175,883.93</strong> y TIR 22.01%; +20% da <strong>VPN $563,825.90</strong> y TIR 40.97%.</span></li>
+      <li><span>Escribe 31.899 como tasa: el VPN debe quedar en casi $0. Así confirmas la TIR.</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 5. Consultor estratégico -->
+<section aria-labelledby="h-cons" class="no-print">
+  <p class="kicker">Paso 5</p>
+  <h2 id="h-cons">Consultor estratégico</h2>
+  <p class="small muted" style="margin:-8px 0 16px">Envía a Claude la instrucción del consultor con los supuestos y resultados que ves en pantalla. Usa solo datos ficticios.</p>
+  <div class="consultor">
+    <div class="card">
+      <div class="field">
+        <div class="field-head"><label class="label" for="apiKey">Clave de API de Claude</label></div>
+        <input type="password" id="apiKey" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="claveAyuda">
+        <p class="help" id="claveAyuda">Se guarda solo en esta pestaña (sessionStorage) y se borra al cerrarla. Nunca se escribe en un archivo.</p>
+        <p class="estado-clave" id="estadoClave" aria-live="polite"></p>
+      </div>
+      <div class="clave-acciones">
+        <button class="btn btn-primario" id="btnAnalisis" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg>
+          Pedir análisis
+        </button>
+        <button class="btn btn-texto" id="btnOlvidar" type="button">Borrar clave</button>
+      </div>
+      <p class="help" style="margin-top:16px">Modelo: <strong class="num" id="modeloTxt"></strong>. La clave viaja directo de tu navegador a Anthropic. Usa una clave de prueba con límite de gasto.</p>
+    </div>
+    <div>
+      <div class="error-api" id="errorApi" role="alert">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+        <div><strong id="errorTitulo">No se pudo pedir el análisis</strong><p id="errorDetalle"></p></div>
+      </div>
+      <div class="respuesta" aria-live="polite">
+        <div class="label">Análisis del consultor</div>
+        <div class="respuesta-cuerpo" id="respuesta"><p class="muted">Aquí aparecerá el análisis. Pega tu clave y presiona «Pedir análisis».</p></div>
+        <div class="respuesta-meta" id="respuestaMeta"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer><i aria-hidden="true"></i><span>Datos ficticios con fines didácticos. Los cálculos se hacen en tu navegador. Solo el panel «Consultor estratégico» envía datos, y únicamente a la API de Claude cuando presionas «Pedir análisis».</span></footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var INICIAL = {
+    nombre: "Automatizar reportes con IA",
+    inversion: 600000,
+    tasa: 12,
+    horizonte: 5,
+    flujos: [150000, 280000, 320000, 320000, 320000]
+  };
+  var MAX_ANIOS = 15;
+
+  /* ---------- Instrucción del consultor ----------
+     Texto que va al inicio de lo que copia el botón «Copiar para mi consultor».
+     Para cambiarlo, reemplaza el contenido entre las comillas invertidas (`). */
+  var INSTRUCCION_CONSULTOR = `Rol: consultor estratégico senior que habla con directores no financieros.
+Antecedentes: recibirás los supuestos y resultados de una simulación con datos ficticios.
+Acción: da 3 hallazgos, 2 riesgos y 3 preguntas para dirección. Usa solo las cifras recibidas, declara tus supuestos y di cuando falte información.
+Formato: español de negocios de México, máximo 200 palabras, con viñetas. Cierra con "Validar con las cifras de la app".`;
+
+  var estado = clonar(INICIAL);
+  var $ = function (id) { return document.getElementById(id); };
+
+  var fmtMoneda = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var fmtMonedaCorta = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+  var fmtPct = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var fmtFactor = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+  var fmtAnios = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function clonar(o) { return JSON.parse(JSON.stringify(o)); }
+  function moneda(x) { return fmtMoneda.format(x).replace("-", "−"); }
+  function pct(x) { return x === null ? "No existe" : fmtPct.format(x * 100) + "%"; }
+  function anios(x) { return x === null ? "No se recupera" : fmtAnios.format(x) + " años"; }
+
+  /* ---------- Cálculos financieros ---------- */
+
+  // VPN: -inversión + suma de flujo_t / (1+r)^t, t = 1..n
+  function vpn(r, inversion, flujos) {
+    var s = -inversion;
+    for (var t = 1; t <= flujos.length; t++) s += flujos[t - 1] / Math.pow(1 + r, t);
+    return s;
+  }
+
+  // TIR por bisección: tasa r con VPN(r) = 0. Devuelve null si no hay cambio de signo.
+  function tir(inversion, flujos) {
+    var lo = -0.9999, hi = 10;
+    var fLo = vpn(lo, inversion, flujos), fHi = vpn(hi, inversion, flujos);
+    if (!isFinite(fLo) || !isFinite(fHi) || fLo * fHi > 0) return null;
+    for (var i = 0; i < 300; i++) {
+      var mid = (lo + hi) / 2, fMid = vpn(mid, inversion, flujos);
+      if (Math.abs(fMid) < 1e-7 || (hi - lo) / 2 < 1e-10) return mid;
+      if (fLo * fMid < 0) { hi = mid; } else { lo = mid; fLo = fMid; }
+    }
+    return (lo + hi) / 2;
+  }
+
+  // Payback: años completos + fracción del año en que el acumulado se vuelve >= 0.
+  function payback(inversion, flujos, r) {
+    var acum = -inversion;
+    if (acum >= 0) return 0;
+    for (var t = 1; t <= flujos.length; t++) {
+      var f = r === null ? flujos[t - 1] : flujos[t - 1] / Math.pow(1 + r, t);
+      var antes = acum;
+      acum += f;
+      if (acum >= 0 && f > 0) return (t - 1) + (-antes / f);
+    }
+    return null;
+  }
+
+  function cambiosDeSigno(inversion, flujos) {
+    var serie = [-inversion].concat(flujos).filter(function (x) { return x !== 0; });
+    var c = 0;
+    for (var i = 1; i < serie.length; i++) if ((serie[i] > 0) !== (serie[i - 1] > 0)) c++;
+    return c;
+  }
+
+  function escenario(factor) {
+    var flujos = flujosActivos().map(function (f) { return f * factor; });
+    var r = estado.tasa / 100;
+    return {
+      factor: factor,
+      vpn: vpn(r, estado.inversion, flujos),
+      tir: tir(estado.inversion, flujos),
+      pb: payback(estado.inversion, flujos, null),
+      pbd: payback(estado.inversion, flujos, r)
+    };
+  }
+
+  function semaforo(base, bajo) {
+    var r = estado.tasa / 100;
+    if (!(base.vpn > 0)) return { color: "rojo", titulo: "Rojo: no conviene así", razon: "El VPN es de " + moneda(base.vpn) + ". Con una tasa de " + pct(r) + " la iniciativa no recupera la inversión más el costo del dinero." };
+    if (bajo.vpn < 0) return { color: "amarillo", titulo: "Amarillo: conviene, pero es frágil", razon: "El VPN base es positivo (" + moneda(base.vpn) + "), pero si los flujos bajan 20% se vuelve negativo (" + moneda(bajo.vpn) + "). Conviene asegurar los ahorros antes de aprobar." };
+    if (base.tir !== null && base.tir > r) return { color: "verde", titulo: "Verde: conviene y aguanta una baja de 20%", razon: "El VPN es positivo (" + moneda(base.vpn) + "), la TIR de " + pct(base.tir) + " supera la tasa de " + pct(r) + " y, aun con flujos 20% menores, el VPN sigue en " + moneda(bajo.vpn) + "." };
+    return { color: "amarillo", titulo: "Amarillo: revisar los flujos", razon: "El VPN es positivo, pero la TIR no supera la tasa o no tiene un valor único. Revisa los flujos con el equipo de finanzas." };
+  }
+
+  /* ---------- Interfaz ---------- */
+
+  function flujosActivos() { return estado.flujos.slice(0, estado.horizonte); }
+
+  function ajustarFlujos() {
+    while (estado.flujos.length < estado.horizonte) {
+      estado.flujos.push(estado.flujos.length ? estado.flujos[estado.flujos.length - 1] : 0);
+    }
+  }
+
+  function pintarFlujos() {
+    var tb = $("tablaFlujos");
+    var html = "";
+    for (var t = 1; t <= estado.horizonte; t++) {
+      html += '<tr><td class="clave">' + t + '</td><td class="r"><div class="input-money"><span>$</span>' +
+        '<input type="number" step="10000" data-anio="' + t + '" value="' + estado.flujos[t - 1] + '" aria-label="Flujo neto del año ' + t + '"></div></td></tr>';
+    }
+    tb.innerHTML = html;
+  }
+
+  function leerNumero(v) {
+    if (v === "" || v === null) return NaN;
+    return Number(v);
+  }
+
+  function validar() {
+    var errores = [];
+    if (!isFinite(estado.inversion) || estado.inversion <= 0) errores.push("Falta la inversión inicial o no es mayor que cero.");
+    if (!isFinite(estado.tasa) || estado.tasa < 0) errores.push("La tasa de descuento debe ser un número de 0 o más.");
+    flujosActivos().forEach(function (f, i) { if (!isFinite(f)) errores.push("Falta el flujo del año " + (i + 1) + "."); });
+    var lista = $("avisoLista");
+    lista.innerHTML = errores.map(function (e) { return "<li>" + e + "</li>"; }).join("");
+    $("aviso").classList.toggle("visible", errores.length > 0);
+    return errores.length === 0;
+  }
+
+  function pctSlider(el) {
+    var p = (el.value - el.min) / (el.max - el.min) * 100;
+    el.style.setProperty("--pct", p + "%");
+  }
+
+  function sincronizarControles() {
+    $("nombre").value = estado.nombre;
+    $("inversion").value = estado.inversion;
+    $("tasaNum").value = estado.tasa;
+    $("tasaRange").value = Math.min(estado.tasa, 40);
+    $("horizonte").value = estado.horizonte;
+    pctSlider($("tasaRange")); pctSlider($("horizonte"));
+  }
+
+  function chip(color) {
+    var t = { verde: "Conviene", amarillo: "Revisar", rojo: "No conviene" }[color];
+    return '<span class="chip ' + color + '">' + t + "</span>";
+  }
+
+  function calcular() {
+    $("tasaValor").textContent = isFinite(estado.tasa) ? fmtPct.format(estado.tasa) + "%" : "—";
+    $("horizonteValor").textContent = estado.horizonte + (estado.horizonte === 1 ? " año" : " años");
+    var nombre = estado.nombre.trim() || "Iniciativa sin nombre";
+    $("kicker").textContent = "Iniciativa ficticia · " + nombre;
+    document.title = nombre + " · VPN, TIR y payback";
+
+    var suma = flujosActivos().reduce(function (a, b) { return a + (isFinite(b) ? b : 0); }, 0);
+    $("sumaFlujos").textContent = moneda(suma);
+
+    if (!validar()) {
+      ultimo = null;
+      ["kVpn", "kTir", "kPb", "kPbd"].forEach(function (id) { $(id).textContent = "—"; });
+      $("titulo").textContent = "Completa los datos para ver el resultado";
+      ["luzVerde", "luzAmarillo", "luzRojo"].forEach(function (id) { $(id).classList.remove("activa"); });
+      $("veredicto").textContent = "Sin resultado";
+      $("razon").textContent = "Corrige los datos marcados arriba.";
+      $("tablaSens").innerHTML = ""; $("tablaDetalle").innerHTML = "";
+      return;
+    }
+
+    var r = estado.tasa / 100;
+    var base = escenario(1), bajo = escenario(0.8), alto = escenario(1.2);
+    var s = semaforo(base, bajo);
+    ultimo = { base: base, bajo: bajo, alto: alto, semaforo: s };
+
+    // KPI
+    $("kVpn").textContent = moneda(base.vpn);
+    $("kTir").textContent = pct(base.tir);
+    var nota = cambiosDeSigno(estado.inversion, flujosActivos()) > 1 ? " Los flujos cambian de signo más de una vez: puede haber más de una TIR." : "";
+    $("kTirTxt").textContent = (base.tir === null ? "No hay una tasa que haga el VPN cero con estos flujos." : (base.tir > r ? "Supera" : "No supera") + " la tasa de " + pct(r) + ".") + nota;
+    $("kPb").textContent = anios(base.pb);
+    $("kPbd").textContent = anios(base.pbd);
+
+    // Título: la idea, no el tema
+    var titulo;
+    if (base.vpn > 0) {
+      titulo = "La iniciativa crea " + fmtMonedaCorta.format(base.vpn) + " de valor" + (base.pb !== null ? " y recupera la inversión en " + fmtAnios.format(base.pb) + " años" : "");
+    } else {
+      titulo = "Con estos datos la iniciativa destruye " + fmtMonedaCorta.format(-base.vpn) + " de valor";
+    }
+    $("titulo").textContent = titulo;
+    $("subtitulo").textContent = "Inversión de " + moneda(estado.inversion) + ", tasa de descuento de " + pct(r) + " y horizonte de " + estado.horizonte + (estado.horizonte === 1 ? " año." : " años.");
+
+    // Semáforo
+    ["verde", "amarillo", "rojo"].forEach(function (c) {
+      var el = $("luz" + c.charAt(0).toUpperCase() + c.slice(1));
+      el.classList.toggle("activa", c === s.color);
+    });
+    $("lucesImg").setAttribute("aria-label", "Semáforo en " + s.color);
+    $("veredicto").textContent = s.titulo;
+    $("razon").textContent = s.razon;
+
+    // Sensibilidad
+    var filas = [
+      { n: "Pesimista (−20%)", e: bajo },
+      { n: "Base", e: base, base: true },
+      { n: "Optimista (+20%)", e: alto }
+    ];
+    $("tablaSens").innerHTML = filas.map(function (f) {
+      var color = f.e.vpn <= 0 ? "rojo" : (f.e.tir !== null && f.e.tir > r ? "verde" : "amarillo");
+      return '<tr' + (f.base ? ' class="destacada"' : "") + '><td class="clave">' + f.n + '</td><td class="r">' + fmtPct.format(f.e.factor) +
+        '</td><td class="r">' + moneda(f.e.vpn) + '</td><td class="r">' + pct(f.e.tir) + '</td><td class="r">' + anios(f.e.pb) +
+        '</td><td class="r">' + anios(f.e.pbd) + "</td><td>" + chip(color) + "</td></tr>";
+    }).join("");
+
+    // Detalle de verificación
+    var acum = -estado.inversion, acumD = -estado.inversion;
+    var html = '<tr><td class="clave">0</td><td class="r">' + moneda(-estado.inversion) + '</td><td class="r">' + fmtFactor.format(1) +
+      '</td><td class="r">' + moneda(-estado.inversion) + '</td><td class="r">' + moneda(acum) + '</td><td class="r">' + moneda(acumD) + "</td></tr>";
+    flujosActivos().forEach(function (f, i) {
+      var t = i + 1, fd = 1 / Math.pow(1 + r, t), vp = f * fd;
+      acum += f; acumD += vp;
+      html += '<tr><td class="clave">' + t + '</td><td class="r">' + moneda(f) + '</td><td class="r">' + fmtFactor.format(fd) +
+        '</td><td class="r">' + moneda(vp) + '</td><td class="r">' + moneda(acum) + '</td><td class="r">' + moneda(acumD) + "</td></tr>";
+    });
+    html += '<tr class="destacada"><td class="clave">VPN</td><td></td><td></td><td></td><td></td><td class="r"><strong>' + moneda(acumD) + "</strong></td></tr>";
+    $("tablaDetalle").innerHTML = html;
+  }
+
+  /* ---------- Copiar para mi consultor ---------- */
+
+  var ultimo = null;   // último resultado válido, lo llena calcular()
+  var toastTimer = null;
+
+  function textoConsultor() {
+    return INSTRUCCION_CONSULTOR + "\n\n---\n\n" + textoDatos();
+  }
+
+  // Supuestos y resultados actuales (sin la instrucción). Nunca incluye la clave de API.
+  function textoDatos() {
+    var r = estado.tasa / 100, u = ultimo;
+    var L = [];
+    L.push("INICIATIVA: " + (estado.nombre.trim() || "Iniciativa sin nombre") + " (datos ficticios)", "");
+    L.push("SUPUESTOS ACTUALES");
+    L.push("- Inversión inicial (año 0): " + moneda(estado.inversion));
+    L.push("- Tasa de descuento: " + pct(r));
+    L.push("- Horizonte: " + estado.horizonte + (estado.horizonte === 1 ? " año" : " años"));
+    L.push("- Flujos netos anuales (al final de cada año):");
+    flujosActivos().forEach(function (f, i) { L.push("  Año " + (i + 1) + ": " + moneda(f)); });
+    L.push("", "RESULTADOS (escenario base)");
+    L.push("- VPN: " + moneda(u.base.vpn));
+    L.push("- TIR: " + pct(u.base.tir));
+    L.push("- Payback simple: " + anios(u.base.pb));
+    L.push("- Payback descontado: " + anios(u.base.pbd));
+    L.push("- Semáforo: " + u.semaforo.titulo);
+    L.push("  Motivo: " + u.semaforo.razon);
+    L.push("", "SENSIBILIDAD (todos los flujos × 0.8 y × 1.2; inversión y tasa sin cambio)");
+    [["Pesimista −20%", u.bajo], ["Base", u.base], ["Optimista +20%", u.alto]].forEach(function (x) {
+      L.push("- " + x[0] + ": VPN " + moneda(x[1].vpn) + " · TIR " + pct(x[1].tir) +
+        " · Payback simple " + anios(x[1].pb) + " · Payback descontado " + anios(x[1].pbd));
+    });
+    L.push("", "REGLAS DEL SEMÁFORO (en este orden)");
+    L.push("1. Rojo si VPN ≤ 0.");
+    L.push("2. Amarillo si VPN > 0 pero el VPN con flujos −20% es negativo.");
+    L.push("3. Verde si VPN > 0 y TIR > tasa de descuento.");
+    L.push("4. Amarillo (revisar) en cualquier otro caso.");
+    return L.join("\n");
+  }
+
+  function mostrarToast(msg) {
+    $("toastTexto").textContent = msg;
+    $("toast").classList.add("visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $("toast").classList.remove("visible"); }, 3500);
+  }
+
+  function copiaManual(texto) {
+    var ta = $("copiaTexto");
+    ta.value = texto;
+    $("copiaManual").classList.add("visible");
+    ta.focus(); ta.select();
+  }
+
+  function copiarConExecCommand(texto) {
+    var ta = document.createElement("textarea");
+    ta.value = texto; ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.left = "-9999px";
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copiarParaConsultor() {
+    if (!ultimo) {
+      mostrarToast("Completa los datos antes de copiar");
+      $("aviso").scrollIntoView({ block: "center" });
+      return;
+    }
+    var texto = textoConsultor();
+    $("copiaManual").classList.remove("visible");
+    var exito = function () { mostrarToast("Copiado, pégalo en Claude"); };
+    var respaldo = function () { if (copiarConExecCommand(texto)) exito(); else copiaManual(texto); };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(texto).then(exito, respaldo);
+    } else {
+      respaldo();
+    }
+  }
+
+  /* ---------- Consultor estratégico (API de Claude) ---------- */
+
+  var CLAVE_STORAGE = "consultor_api_key";   // solo sessionStorage: se borra al cerrar la pestaña
+  var API_URL = "https://api.anthropic.com/v1/messages";
+  var pidiendo = false;
+
+  function leerClave() {
+    try { return sessionStorage.getItem(CLAVE_STORAGE) || ""; } catch (e) { return ""; }
+  }
+  function guardarClave(v) {
+    try {
+      if (v) sessionStorage.setItem(CLAVE_STORAGE, v); else sessionStorage.removeItem(CLAVE_STORAGE);
+    } catch (e) { /* si el navegador bloquea sessionStorage, la clave solo vive en el campo */ }
+    pintarEstadoClave();
+  }
+  function pintarEstadoClave() {
+    var hay = !!$("apiKey").value.trim();
+    $("estadoClave").textContent = hay ? "Clave lista para esta pestaña." : "Sin clave.";
+  }
+
+  function mostrarError(titulo, detalle) {
+    $("errorTitulo").textContent = titulo;
+    $("errorDetalle").textContent = detalle;
+    $("errorApi").classList.add("visible");
+  }
+  function ocultarError() { $("errorApi").classList.remove("visible"); }
+
+  // Explica en lenguaje claro por qué falló la llamada.
+  function motivoHttp(status, cuerpo) {
+    var tipo = cuerpo && cuerpo.error && cuerpo.error.type;
+    var msg = cuerpo && cuerpo.error && cuerpo.error.message;
+    var tecnico = msg ? " Detalle de la API: " + msg : "";
+    if (status === 401) return ["La clave no es válida", "Revisa que la copiaste completa y que no está revocada." + tecnico];
+    if (status === 403) return ["La clave no tiene permiso", "Tu clave o tu organización no tiene acceso a este modelo o a esta función." + tecnico];
+    if (status === 404) return ["No se encontró el modelo", "Revisa el nombre en la constante MODELO_CLAUDE al inicio de index.html (ahora: " + MODELO_CLAUDE + ")." + tecnico];
+    if (status === 429) return ["Demasiadas solicitudes o sin saldo", "Llegaste al límite de uso de tu clave. Espera un minuto o revisa tu saldo en la consola de Anthropic." + tecnico];
+    if (status === 400) return ["La solicitud no es válida", "La API rechazó el formato de la petición." + tecnico];
+    if (status === 413) return ["La solicitud es demasiado grande", "Reduce el horizonte o los datos enviados." + tecnico];
+    if (status === 529 || tipo === "overloaded_error") return ["El servicio está saturado", "Anthropic tiene mucha demanda en este momento. Intenta de nuevo en unos minutos." + tecnico];
+    if (status >= 500) return ["Error del servicio de Anthropic", "Falló del lado del servidor (código " + status + "). Intenta de nuevo." + tecnico];
+    return ["La llamada falló (código " + status + ")", msg || "Sin detalle de la API."];
+  }
+
+  // Muestra la respuesta como texto seguro: nunca se inserta HTML que venga de la API.
+  function pintarRespuesta(texto) {
+    var cont = $("respuesta");
+    cont.textContent = "";
+    var lista = null;
+    texto.split("\n").forEach(function (linea) {
+      var l = linea.trim();
+      if (!l) { lista = null; return; }
+      l = l.replace(/\*\*(.+?)\*\*/g, "$1");
+      var vineta = l.match(/^([-*•]|\d+[.)])\s+(.*)$/);
+      if (vineta) {
+        if (!lista) { lista = document.createElement("ul"); cont.appendChild(lista); }
+        var li = document.createElement("li"); li.textContent = vineta[2]; lista.appendChild(li);
+        return;
+      }
+      lista = null;
+      var titulo = l.match(/^#{1,6}\s+(.*)$/);
+      var el = document.createElement(titulo ? "h3" : "p");
+      el.textContent = titulo ? titulo[1] : l;
+      cont.appendChild(el);
+    });
+  }
+
+  function pedirAnalisis() {
+    if (pidiendo) return;
+    ocultarError();
+    var clave = $("apiKey").value.trim();
+    if (!clave) { mostrarError("Falta la clave de API", "Pega tu clave en el campo «Clave de API de Claude»."); $("apiKey").focus(); return; }
+    if (!ultimo) { mostrarError("Faltan datos de la iniciativa", "Completa los datos marcados en el Paso 1 antes de pedir el análisis."); return; }
+    guardarClave(clave);
+
+    pidiendo = true;
+    var btn = $("btnAnalisis");
+    btn.disabled = true;
+    btn.lastChild.textContent = " Analizando…";
+    $("respuesta").innerHTML = '<p class="muted">El consultor está revisando las cifras. Suele tardar entre 10 y 40 segundos.</p>';
+    $("respuestaMeta").textContent = "";
+
+    var control = new AbortController();
+    var temporizador = setTimeout(function () { control.abort(); }, 120000);
+
+    var cuerpo = {
+      model: MODELO_CLAUDE,
+      max_tokens: 16000,
+      system: INSTRUCCION_CONSULTOR,
+      output_config: { effort: "medium" },
+      fallbacks: "default",
+      messages: [{ role: "user", content: textoDatos() }]
+    };
+
+    fetch(API_URL, {
+      method: "POST",
+      signal: control.signal,
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": clave,
+        "anthropic-version": "2026-10-21",
+        "anthropic-beta": "server-side-fallback-2026-07-01",
+        // Encabezado que permite llamar a la API directamente desde el navegador (CORS).
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify(cuerpo)
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        var json = null;
+        try { json = JSON.parse(t); } catch (e) { json = null; }
+        return { res: res, json: json };
+      });
+    }).then(function (x) {
+      if (!x.res.ok) {
+        var m = motivoHttp(x.res.status, x.json);
+        mostrarError(m[0], m[1]);
+        $("respuesta").innerHTML = '<p class="muted">Sin análisis. Corrige el problema de arriba y vuelve a intentarlo.</p>';
+        return;
+      }
+      var msg = x.json || {};
+      if (msg.stop_reason === "refusal") {
+        mostrarError("El modelo no respondió esta solicitud", "Claude declinó la petición por sus filtros de seguridad. Revisa que solo envíes datos ficticios y vuelve a intentarlo.");
+        $("respuesta").innerHTML = '<p class="muted">Sin análisis.</p>';
+        return;
+      }
+      var texto = (msg.content || []).filter(function (b) { return b.type === "text"; })
+        .map(function (b) { return b.text; }).join("\n").trim();
+      if (!texto) {
+        mostrarError("La respuesta llegó vacía", "La API respondió sin texto (motivo de cierre: " + (msg.stop_reason || "desconocido") + "). Intenta de nuevo.");
+        return;
+      }
+      pintarRespuesta(texto);
+      var meta = "Generado por " + (msg.model || MODELO_CLAUDE) + " · " +
+        new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+      if (msg.usage) meta += " · Tokens: " + (msg.usage.input_tokens || 0) + " de entrada, " + (msg.usage.output_tokens || 0) + " de salida";
+      if (msg.stop_reason === "max_tokens") meta += " · La respuesta se cortó por longitud";
+      $("respuestaMeta").textContent = meta;
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") {
+        mostrarError("Se agotó el tiempo de espera", "La API tardó más de 2 minutos en responder. Intenta de nuevo.");
+      } else {
+        mostrarError("No hubo conexión con la API", "Revisa tu conexión a internet. Si estás en la red del banco, puede que un firewall bloquee api.anthropic.com.");
+      }
+      $("respuesta").innerHTML = '<p class="muted">Sin análisis.</p>';
+    }).then(function () {
+      clearTimeout(temporizador);
+      pidiendo = false;
+      btn.disabled = false;
+      btn.lastChild.textContent = " Pedir análisis";
+    });
+  }
+
+  /* ---------- Eventos ---------- */
+
+  $("modeloTxt").textContent = MODELO_CLAUDE;
+  $("apiKey").value = leerClave();
+  pintarEstadoClave();
+  $("apiKey").addEventListener("change", function (e) { guardarClave(e.target.value.trim()); });
+  $("apiKey").addEventListener("input", pintarEstadoClave);
+  $("btnOlvidar").addEventListener("click", function () { $("apiKey").value = ""; guardarClave(""); ocultarError(); });
+  $("btnAnalisis").addEventListener("click", pedirAnalisis);
+
+  $("btnConsultor").addEventListener("click", copiarParaConsultor);
+
+  $("nombre").addEventListener("input", function (e) { estado.nombre = e.target.value; calcular(); });
+  $("inversion").addEventListener("input", function (e) { estado.inversion = leerNumero(e.target.value); calcular(); });
+  $("tasaRange").addEventListener("input", function (e) {
+    estado.tasa = Number(e.target.value); $("tasaNum").value = estado.tasa; pctSlider(e.target); calcular();
+  });
+  $("tasaNum").addEventListener("input", function (e) {
+    estado.tasa = leerNumero(e.target.value);
+    if (isFinite(estado.tasa)) { $("tasaRange").value = Math.min(Math.max(estado.tasa, 0), 40); pctSlider($("tasaRange")); }
+    calcular();
+  });
+  $("horizonte").addEventListener("input", function (e) {
+    estado.horizonte = Number(e.target.value); ajustarFlujos(); pctSlider(e.target); pintarFlujos(); calcular();
+  });
+  $("tablaFlujos").addEventListener("input", function (e) {
+    var t = Number(e.target.getAttribute("data-anio"));
+    if (t) { estado.flujos[t - 1] = leerNumero(e.target.value); calcular(); }
+  });
+  $("btnReset").addEventListener("click", function () {
+    estado = clonar(INICIAL); sincronizarControles(); pintarFlujos(); calcular();
+  });
+  $("btnPrint").addEventListener("click", function () { window.print(); });
+
+  // Arranque
+  ajustarFlujos(); sincronizarControles(); pintarFlujos(); calcular();
+
+  // Expuesto para pruebas desde la consola
+  window.Calculadora = { vpn: vpn, tir: tir, payback: payback, textoConsultor: function () { return ultimo ? textoConsultor() : null; } };
+})();
+</script>
+</body>
+</html>
